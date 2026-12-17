@@ -6,39 +6,7 @@ This project deploys the **Cats & Dogs Voting App** (Python, .NET 10, Node.js, R
 
 The application runs across three EC2 instances inside a custom VPC (`10.0.0.0/16`) split into two subnets (one public, one private) to isolate the web frontends from internal processing and databases. The **web server** sits in the public subnet and also acts as an SSH jump host (`ProxyJump`) to reach the **worker** and **data** servers in the private subnet using SSH keys.
 
-![AWS Distributed Voting App Architecture](My Project.jpeg)
-
-```
-                         [ Internet / Users ]
-                          │         │        │
-            HTTP (:80)    │         │        │ SSH (:22, Bastion)
-            HTTP (:8080)  ▼         ▼        ▼
-┌─────────────────────────────────────────────────────────────────┐
-│ Public Subnet (10.0.1.0/24)                                     │
-│                                                                 │
-│   ┌─────────────────────────────────────────────────────────┐   │
-│   │ Web Server (t3.micro)                                   │   │
-│   │  • vote.service   (Python / Flask)   -> Port 80         │   │
-│   │  • result.service (Node.js)          -> Port 8080       │   │
-│   └───────┬───────────────────────▲─────────────────────────┘   │
-└───────────┼───────────────────────┼─────────────────────────────┘
-            │ Redis (:6379)         │ PostgreSQL (:5432)
-            │                       │
-┌───────────┼───────────────────────┼─────────────────────────────┐
-│ Private Subnet (10.0.2.0/24)      │ (Outbound via NAT Gateway)  │
-│           ▼                       │                             │
-│   ┌───────────────────────────────┴─────────────────────────┐   │
-│   │ Data Server (t3.micro)                                  │   │
-│   │  • redis-server.service (Queue)      -> Port 6379       │   │
-│   │  • postgresql.service   (Database)   -> Port 5432       │   │
-│   └───────▲───────────────────────▲─────────────────────────┘   │
-│           │ Redis (:6379)         │ PostgreSQL (:5432)          │
-│   ┌───────┴───────────────────────┴─────────────────────────┐   │
-│   │ Worker Server (t3.small)                                │   │
-│   │  • worker.service (.NET 10 Background Worker)           │   │
-│   └─────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────┘
-``` 
+![AWS Distributed Voting App Architecture](architecture.jpeg)
 
 # Data Flow
 
