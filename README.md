@@ -6,7 +6,7 @@ This project deploys the **Cats & Dogs Voting App** (Python, .NET 10, Node.js, R
 
 The application runs across three EC2 instances inside a custom VPC (`10.0.0.0/16`) split into two subnets (one public, one private) to isolate the web frontends from internal processing and databases. The **web server** sits in the public subnet and also acts as an SSH jump host (`ProxyJump`) to reach the **worker** and **data** servers in the private subnet using SSH keys.
 
-![AWS Distributed Voting App Architecture](architecture.png)
+![AWS Distributed Voting App Architecture](My Project.jpeg)
 
 ```
                          [ Internet / Users ]
