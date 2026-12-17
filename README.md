@@ -1,10 +1,12 @@
-### Distributed Voting App on AWS (Terraform & systemd)
+### Voting App (Cats & Dogs) on AWS using Terraform and systemd
 
-This project automates the deployment of the multi-tier Cats vs. Dogs Voting App (Python/Flask, .NET 10, Node.js, Redis, and PostgreSQL) on AWS EC2. All cloud infrastructure is provisioned as Infrastructure-as-Code using Terraform, while the services are configured and managed via an idempotent Bash script (deploy.sh) and systemd units.
+This project deploys the **Cats & Dogs Voting App** (Python, .NET 10, Node.js, Redis, and PostgreSQL) onto three AWS EC2 servers web/worker/data using **Terraform**, **`systemd`**, and an automated **`deploy.sh`** script that can be safely run multiple times.
 
 ## 1. Architecture & Network Overview
 
-The application is distributed across three separate EC2 instances inside a custom VPC (10.0.0.0/16) to isolate public-facing web frontends from internal processing and databases:
+The application runs across three EC2 instances inside a custom VPC (`10.0.0.0/16`) split into two subnets (one public, one private) to isolate the web frontends from internal processing and databases. The **web server** sits in the public subnet and also acts as an SSH jump host (`ProxyJump`) to reach the **worker** and **data** servers in the private subnet using SSH keys.
+
+![AWS Distributed Voting App Architecture](architecture.png)
 
 ```
                          [ Internet / Users ]
