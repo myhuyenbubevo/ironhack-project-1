@@ -69,7 +69,7 @@ scp -F ssh_config -r worker systemd/worker.service votingapp-worker:/home/ubuntu
 ssh -F ssh_config votingapp-worker bash -s << EOF
 set -euo pipefail
 dotnet --version 2>/dev/null | grep -q "^10\." || {
-    curl -sSL https://dot.net | sudo bash /dev/stdin --channel 10.0 --install-dir /usr/share/dotnet
+    curl -sSL https://dot.net/v1/dotnet-install.sh | sudo bash /dev/stdin --channel 10.0 --install-dir /usr/share/dotnet
     sudo ln -sf /usr/share/dotnet/dotnet /usr/bin/dotnet
 }
 
