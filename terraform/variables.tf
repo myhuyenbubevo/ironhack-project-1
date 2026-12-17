@@ -5,3 +5,10 @@ variable "region" {
   type        = string
   default     = "us-east-1"
 }
+
+variable "my_ip" {
+  description = "My public IP-Adress for SSH"
+  type        = string
+  default     = "95.91.244.57/32"
+}
+
