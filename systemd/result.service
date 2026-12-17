@@ -1,0 +1,19 @@
+[Unit]
+Description=Voting App Node.js result
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=result
+Group=result
+WorkingDirectory=/opt/result
+Environment=PG_HOST=__DATA_IP__
+Environment=PORT=8080
+ExecStart=/usr/bin/node /opt/result/server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+

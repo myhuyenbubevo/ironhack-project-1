@@ -1,0 +1,18 @@
+[Unit]
+Description=Voting App Python Vote
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vote
+Group=vote
+WorkingDirectory=/opt/vote
+Environment=REDIS_HOST=__DATA_IP__
+ExecStart=/opt/vote/venv/bin/python /opt/vote/app.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+
