@@ -139,4 +139,18 @@ Verify that the AWS account and local folder are completely clean:
 ```bash
 ./verify-teardown.sh
 ```
-*(Expected result: `TEARDOWN VERIFIED`)*
+buvo@LAPTOP-HJM98DG3:~/ironhack-project-1$ ./verify-teardown.sh
+Checking account 686699774218, region us-east-1
+Your handle: my
+PASS  no running or stopped EC2 instance tagged Project=votingapp and student=my
+PASS  no NAT Gateway left (they bill every hour)
+PASS  no Elastic IP tagged Project=votingapp
+PASS  no VPC tagged Project=votingapp
+PASS  no Route 53 private zone of yours (Project=votingapp, student=my) left
+PASS  no DHCP options set tagged Project=votingapp
+PASS  no key pair tagged Project=votingapp and student=my
+PASS  no EBS volume tagged Project=votingapp and student=my
+PASS  nothing else tagged Project=votingapp and student=my is left (any type, any service)
+PASS  no private key (*.pem) or .secrets/ folder left in this repository
+
+TEARDOWN VERIFIED (10/10) in account 686699774218
