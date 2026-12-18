@@ -9,7 +9,7 @@ This project runs a distributed voting web app (Cats vs. Dogs) across three sepa
 
 ## Architecture Diagram
 
-![AWS Distributed Voting App Architecture](docs/architecture.png)
+![AWS Distributed Voting App Architecture](docs/AWS_Architecture.jpeg)
 
 ### How a Vote Travels Through the App
 1. **Vote Page (`vote.service` – Python/Flask, Port 80):** A user opens the web page in their browser and clicks Cats or Dogs.
