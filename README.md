@@ -140,6 +140,7 @@ Verify that the AWS account and local folder are completely clean:
 ./verify-teardown.sh
 ```
 
+```bash
 Checking account XXXX, region us-east-1
 Your handle: my
 
@@ -155,3 +156,4 @@ PASS  nothing else tagged Project=votingapp and student=my is left (any type, an
 PASS  no private key (*.pem) or .secrets/ folder left in this repository
 
 TEARDOWN VERIFIED (10/10) in account XXXXX
+```
