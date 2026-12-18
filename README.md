@@ -1,61 +1,142 @@
-### Voting App (Cats & Dogs) on AWS using Terraform and systemd
+# AWS Voting App on Three Servers
 
-This project deploys the **Cats & Dogs Voting App** (Python, .NET 10, Node.js, Redis, and PostgreSQL) onto three AWS EC2 servers web/worker/data using **Terraform**, **`systemd`**, and an automated **`deploy.sh`** script that can be safely run multiple times.
+This project runs a distributed voting web app (Cats vs. Dogs) across three separate AWS servers. Everything is built with **Terraform**, installed and configured automatically with a Bash script (**`deploy.sh`**), and kept running with **`systemd`**—without using Docker.
 
-## 1. Architecture & Network Overview
+* **Student Handle:** `my` (automatically detected via `.lab/handle.sh`)
+* **AWS Region:** `us-east-1`
 
-The application runs across three EC2 instances inside a custom VPC (`10.0.0.0/16`) split into two subnets (one public, one private) to isolate the web frontends from internal processing and databases. The **web server** sits in the public subnet and also acts as an SSH jump host (`ProxyJump`) to reach the **worker** and **data** servers in the private subnet using SSH keys.
+---
 
-![AWS Distributed Voting App Architecture](architecture.jpeg)
+## Architecture Diagram
 
-# Data Flow
+![AWS Distributed Voting App Architecture](docs/architecture.png)
 
-1. Vote Submission (vote): Users cast their vote via http://<WEB_PUBLIC_IP>. The Flask app pushes the vote into Redis on the data-server.
-2. Background Processing (worker): The .NET 10 worker continuously pops new votes from Redis and persists them into PostgreSQL.
-3. Live Results (result): The Node.js app queries PostgreSQL and serves real-time vote counts on http://<WEB_PUBLIC_IP>:8080.
+### How a Vote Travels Through the App
+1. **Vote Page (`vote.service` – Python/Flask, Port 80):** A user opens the web page in their browser and clicks Cats or Dogs.
+2. **Waiting Line (`redis-server.service` – Redis, Port 6379):** The vote app puts the vote into Redis so it doesn't get lost.
+3. **Background Worker (`worker.service` – .NET 10):** The worker constantly checks Redis, grabs new votes, and saves them into the database.
+4. **Database (`postgresql.service` – PostgreSQL, Port 5432):** Stores all the votes safely on disk.
+5. **Results Page (`result.service` – Node.js, Port 8080):** Reads the vote totals from PostgreSQL every second and shows them live in the browser.
 
-## 2. Prerequisites & Deployment Guide
+---
 
+## Servers & Firewall Rules (Security Groups)
 
-# Prerequisites
+All three servers live inside a custom VPC (`10.0.0.0/16`). Only the `web-server` is in the public subnet; the other two are hidden in the private subnet and use a **NAT Gateway** to download updates safely.
 
-• AWS CLI configured with valid credentials (aws configure)
-• Terraform (>= 1.5)
-• An AWS EC2 Key Pair placed in the project root (votingapp.pem with chmod 400)
-• Standard CLI tools: bash, ssh, scp, and curl
+| Server | Instance Type | Subnet | Services Running | Allowed Inbound Traffic (Firewall) |
+| :--- | :--- | :--- | :--- | :--- |
+| **`web-server`** | `t3.micro` | Public (`10.0.1.0/24`) | `vote` (80), `result` (8080) | Ports `80` & `8080` from anywhere; Port `22` (SSH) **only from my IP** (acts as Jump Host) |
+| **`worker-server`** | `t3.small` | Private (`10.0.2.0/24`) | `worker` (.NET 10) | Port `22` (SSH) **only from `web-server`** Security Group (no other open ports) |
+| **`data-server`** | `t3.micro` | Private (`10.0.2.0/24`) | `redis` (6379), `postgres` (5432) | Ports `6379` & `5432` **only from `web` & `worker`** Security Groups; SSH from `web-server` |
 
-## Step-by-Step Deployment
+### Why These Choices?
+* **`t3.small` for Worker:** Compiling the .NET 10 worker takes a lot of memory and crashes on `t3.micro`, so it gets `t3.small`.
+* **Security Group Rules:** Instead of hardcoding IP addresses, the firewall rules point directly to Security Group IDs.
+* **Security Best Practices:** IMDSv2 is required on all servers, SSH keys are kept out of Git, and all app services run as non-root Linux users with `Restart=on-failure`.
 
-1. Provision the AWS infrastructure:bash
-terraform -chdir=terraform init
-terraform -chdir=terraform apply -auto-approve
-Verwende Code mit Vorsicht.
-2. Deploy all services automatically:bash
-chmod +x deploy.sh
+---
+
+## Repository Structure
+
+```text
+├── docs/              # Architecture diagram (architecture.png)
+├── healthchecks/      # Scripts to verify services are running
+├── result/            # Node.js results web app (Port 8080)
+├── systemd/           # systemd service files for vote, result, and worker
+├── terraform/         # AWS infrastructure code (VPC, subnets, EC2, Security Groups, S3 state)
+├── vote/              # Python/Flask voting web app (Port 80)
+├── worker/            # .NET 10 background worker
+├── deploy.sh          # Automated setup & deployment script
+└── verify-teardown.sh # Checks that no AWS resources or secrets are left behind
+```
+
+---
+
+## Step 1: Build the AWS Infrastructure (Terraform)
+
+1. Check that my handle is detected properly:
+   ```bash
+   ./.lab/handle.sh
+   ```
+2. Go into the `terraform` folder, initialize Terraform (with S3 remote state and locking), and create the servers using my current public IP for SSH:
+   ```bash
+   cd terraform
+   terraform init
+   terraform apply -var="my_ip=\$(curl -s https://amazonaws.com)/32"
+   cd ..
+   ```
+   *(Terraform automatically saves the private SSH key as `votingapp.pem` in the main folder.)*
+
+---
+
+## Step 2: Deploy & Start the Services
+
+Run the deployment script from the root folder. It reads the server IPs from `terraform output`, configures the `data-server` first, then the `worker-server`, and finally the `web-server` through the jump host:
+
+```bash
 ./deploy.sh
-Verwende Code mit Vorsicht.
-The script dynamically reads all IP addresses from terraform output, configures the instances in strict dependency order (data → worker → web) through the web server as a bastion host (ProxyJump), and runs a health check after each tier.
-3. Access the application in your browser:
-	• Vote frontend: http://<web_public_ip>
-	• Results frontend: http://<web_public_ip>:8080
-4. Tear down the infrastructure when finished:bash
-terraform -chdir=terraform destroy -auto-approve
+```
+*(The script is idempotent, meaning I can run it multiple times safely without breaking anything.)*
 
+### Open the App in the Browser
+* **Vote App:** `http://<WEB_SERVER_PUBLIC_IP>:80`
+* **Results App:** `http://<WEB_SERVER_PUBLIC_IP>:8080`
 
-## 3. Design Decisions & Challenges Solved
+---
 
-• Instance Sizing (t3.small for Worker): Compiling and running the .NET 10 application (dotnet publish) exceeded the 1 GB memory limit of a t3.micro, causing Out-of-Memory failures. Upgrading the worker instance to t3.small (2 GB RAM) resolved the issue reliably.
-• Binding Port 80 Without Root (setcap): Every service runs under a dedicated, unprivileged system user (vote, result, worker with /usr/sbin/nologin). Because Linux restricts ports below 1024 to root, setcap 'cap_net_bind_service=+ep' was applied to the virtual environment's Python binary so vote.service can bind port 80 safely.
-• Least-Privilege Security Groups:
-	• Only the web-server has a public IP and allows inbound traffic on ports 80, 8080, and 22 (SSH).
-	• worker-server and data-server reside in a private subnet and accept SSH strictly via the web-server (ProxyJump).
-	• The data-server allows inbound traffic on port 6379 (Redis) and port 5432 (PostgreSQL) exclusively from the web and worker security groups.
-• Service-Specific Environment Variables: Each microservice expects different variable names (REDIS_HOST in Python/C#, DB_HOST in .NET, PG_HOST and PORT in Node.js), which are injected cleanly via the unit files stored in systemd/.
-• Idempotency & Reboot Resilience: All systemd units are configured with Restart=on-failure and WantedBy=multi-user.target so every service recovers automatically after crashes or a full server reboot. deploy.sh stops running services before updating binaries to prevent file-lock conflicts.
+## Step 3: Connect to Private Servers via SSH
 
-## 4. Known Limitations & Potential Improvements
+Because `worker-server` and `data-server` have no public IP, I connect to them through `web-server` (`ProxyJump`) using a local `ssh_config` file:
 
-• Unencrypted HTTP: Traffic is currently served over plain HTTP (ports 80 and 8080). A production setup should use an Application Load Balancer (ALB) with HTTPS/TLS via AWS Certificate Manager (ACM).
-• Flask Development Server: vote.service runs app.py directly using Flask's built-in server. For production workloads, it should be served using Gunicorn (already included in requirements.txt) behind a reverse proxy such as Nginx.
-• Single-AZ & Backups: All instances run in a single Availability Zone without an Auto Scaling Group or automated PostgreSQL snapshots.
-• Secrets Management: Database credentials are passed as environment variables inside the systemd unit files; in production, secrets should be fetched dynamically from AWS Secrets Manager or SSM Parameter Store.
+```ssh-config
+Host votingapp-*
+    User ubuntu
+    IdentityFile ./votingapp.pem
+    IdentitiesOnly yes
+    UserKnownHostsFile ./.known_hosts
+    StrictHostKeyChecking accept-new
+
+Host votingapp-web
+    HostName <WEB_PUBLIC_IP>
+
+Host votingapp-worker
+    HostName <WORKER_PRIVATE_IP>
+    ProxyJump votingapp-web
+
+Host votingapp-data
+    HostName <DATA_PRIVATE_IP>
+    ProxyJump votingapp-web
+```
+
+Log in to any server with:
+```bash
+ssh -F ssh_config votingapp-web
+ssh -F ssh_config votingapp-worker
+ssh -F ssh_config votingapp-data
+```
+
+---
+
+## Step 4: Destroy Everything (Teardown)
+
+When finished, destroy all AWS resources so there are no ongoing costs (especially from the NAT Gateway and EC2 instances):
+
+```bash
+cd terraform
+terraform destroy -var="my_ip=\$(curl -s https://amazonaws.com)/32"
+cd ..
+```
+
+Remove local SSH keys and temporary files:
+
+```bash
+rm -rf .secrets/ votingapp.pem .known_hosts
+```
+
+Verify that the AWS account and local folder are completely clean:
+
+```bash
+./verify-teardown.sh
+```
+*(Expected result: `TEARDOWN VERIFIED`)*
